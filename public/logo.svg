@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 255 61" fill="none" role="img" aria-label="KuraTV">
+  <style>
+    .kura-main { fill: #FFFFFF; }
+    .kura-sub { fill: #E4E4E7; }
+    .tv-b0 { stop-color: #484E5A; }
+    .tv-b1 { stop-color: #848C9A; }
+    .tv-b2 { stop-color: #CED4DE; }
+    .tv-m0 { stop-color: #78808E; }
+    .tv-m1 { stop-color: #A2AAB6; }
+    .tv-m2 { stop-color: #C6CCD6; }
+    .tv-f0 { stop-color: #E2E6EE; }
+    .tv-f1 { stop-color: #B0B8C4; }
+
+    @media (prefers-color-scheme: light) {
+      .kura-main { fill: #09090B; }
+      .kura-sub { fill: #3F3F46; }
+      .tv-b0 { stop-color: #334155; }
+      .tv-b1 { stop-color: #64748B; }
+      .tv-b2 { stop-color: #94A3B8; }
+      .tv-m0 { stop-color: #475569; }
+      .tv-m1 { stop-color: #64748B; }
+      .tv-m2 { stop-color: #8892A2; }
+      .tv-f0 { stop-color: #525B6B; }
+      .tv-f1 { stop-color: #7D8797; }
+    }
+  </style>
+
+  <defs>
+    <linearGradient id="kura-tv-back" x1="233.8" y1="56.6" x2="251.2" y2="16.2" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" class="tv-b0" />
+      <stop offset="45%" class="tv-b1" />
+      <stop offset="100%" class="tv-b2" />
+    </linearGradient>
+    <linearGradient id="kura-tv-mid" x1="197.9" y1="18.6" x2="233" y2="55.8" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" class="tv-m0" />
+      <stop offset="35%" class="tv-m1" />
+      <stop offset="100%" class="tv-m2" />
+    </linearGradient>
+    <linearGradient id="kura-tv-front" x1="190.5" y1="4.9" x2="202.8" y2="59.1" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" class="tv-f0" />
+      <stop offset="100%" class="tv-f1" />
+    </linearGradient>
+  </defs>
+
+  <!-- K (折面切口分层) -->
+  <path class="kura-main" d="M0 59.1 V0.5 H12.5 V26.1 L33.8 0.5 H48.4 L26.9 26.3 L12.5 41.8 V59.1 Z" />
+  <path class="kura-sub" d="M28.2 28.2 L49.7 59.1 H35.5 L20 36.7 Z" />
+
+  <!-- u, r, a (单层手写体 + 收尾小勾) -->
+  <g class="kura-main">
+    <path d="M66.6 60.1 Q59.7 60.1 55.9 55.7 Q52.1 51.2 52.1 43.3 V14.9 H64.4 V40.4 Q64.4 45.5 66 47.9 Q67.6 50.2 71 50.2 Q74.7 50.2 76.8 47.6 Q79 45.1 79 39.9 V14.9 H91.3 V59.1 H80 L79.9 51.9 Q76.5 60.1 66.6 60.1 Z" />
+    <path d="M99.2 59.1 V14.9 H111 L111.3 23.7 Q112.6 19.1 115.2 17 Q117.7 14.9 121.8 14.9 H125.8 V25.1 H121.8 Q116.6 25.1 114.1 27.2 Q111.6 29.3 111.6 34.2 V59.1 H99.2 Z" />
+    <path d="M148.3 60.1 Q142.3 60.1 138.3 57.1 Q134.2 54 132.2 48.8 Q130.1 43.6 130.1 37 Q130.1 30.4 132.1 25.2 Q134.1 20 138.2 16.9 Q142.2 13.9 148.3 13.9 Q153 13.9 156.3 15.8 Q159.7 17.7 161.5 21.1 V14.9 H173.4 V45.5 Q173.4 50.2 178 50.7 V59.4 Q176.1 59.9 173.1 59.9 Q166.3 59.9 163.2 55.6 L161.9 52.5 Q160 56.1 156.5 58.1 Q153 60.1 148.3 60.1 Z M152.3 50.6 Q157.3 50.6 159.4 46.7 Q161.5 42.7 161.5 37 Q161.5 31 159.4 27.2 Q157.3 23.4 152.3 23.4 Q147.5 23.4 145.2 27.3 Q142.8 31.3 142.8 37 Q142.8 40.6 143.9 43.7 Q145 46.8 147.1 48.7 Q149.2 50.6 152.3 50.6 Z" />
+  </g>
+
+  <!-- tv (三层折面连体：底层 v 右臂 -> 中层顶桥连 v 左臂 -> 顶层 t 竖干) -->
+  <path fill="url(#kura-tv-back)" d="M232.3 50.8 L245 15.2 H254.4 L238.3 59.1 H235.1 Z" />
+  <path fill="url(#kura-tv-mid)" d="M183.8 22.4 V15.2 H216.3 Q221 15.2 222.6 19.7 L236.1 59.1 H227.7 L215.4 25.3 Q214.3 22.4 211.2 22.4 H183.8 Z" />
+  <path fill="url(#kura-tv-front)" d="M202.7 59.1 Q196.5 59.1 193.5 56.2 Q190.5 53.4 190.5 47.2 V9.4 L195.1 4.9 H199.3 V46.5 Q199.3 49.6 200.6 50.7 Q201.9 51.9 204.6 51.9 H211.7 L214.4 59.1 Z" />
+</svg>

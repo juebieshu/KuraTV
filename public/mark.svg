@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" role="img" aria-label="KuraTV">
+  <defs>
+    <linearGradient id="kura-icon-bg" x1="64" y1="0" x2="64" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1C1C20" />
+      <stop offset="100%" stop-color="#09090B" />
+    </linearGradient>
+    <linearGradient id="kura-icon-lower" x1="58" y1="70" x2="96" y2="102" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#52525B" />
+      <stop offset="38%" stop-color="#A1A1AA" />
+      <stop offset="100%" stop-color="#E4E4E7" />
+    </linearGradient>
+    <linearGradient id="kura-icon-upper" x1="52" y1="64" x2="98" y2="26" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A1A1AA" />
+      <stop offset="30%" stop-color="#E4E4E7" />
+      <stop offset="100%" stop-color="#FFFFFF" />
+    </linearGradient>
+    <linearGradient id="kura-icon-stem" x1="35" y1="26" x2="52" y2="102" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#E4E4E7" />
+    </linearGradient>
+  </defs>
+
+  <rect width="128" height="128" rx="28" fill="url(#kura-icon-bg)" />
+  <path d="M64 64 L102 102 H78 L52 76 Z" fill="url(#kura-icon-lower)" />
+  <path d="M78 26 H102 L52 76 V52 Z" fill="url(#kura-icon-upper)" />
+  <path d="M35 26 H52 V102 H35 Z" fill="url(#kura-icon-stem)" />
+</svg>
