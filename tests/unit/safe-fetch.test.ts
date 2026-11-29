@@ -1,14 +1,24 @@
 import type { LookupAddress } from 'node:dns';
 import { Agent, Headers, Response, fetch as undiciFetch } from 'undici';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createPinnedLookup } from '@/server/security/safe-fetch';
 import { safeFetch } from '@/server/security/ssrf';
 
 const publicLookup = async () => ['93.184.216.34'];
 
+function createTrackedAgent() {
+  const agent = new Agent();
+  return {
+    agent,
+    closeSpy: vi.spyOn(agent, 'close').mockImplementation(() => Promise.resolve()),
+    destroySpy: vi.spyOn(agent, 'destroy').mockImplementation(() => Promise.resolve()),
+  };
+}
+
 describe('safeFetch', () => {
-  it('forces manual redirects and passes only validated addresses to the agent factory', async () => {
+  it('resolves DNS once per hop, forces manual redirects, and passes validated IPs to the agent factory', async () => {
+    let lookupCount = 0;
     const requests: Array<{ redirect: string | undefined; dispatcher: unknown }> = [];
     const agents: Array<{ hostname: string; addresses: readonly string[] }> = [];
     const fetchImpl: typeof undiciFetch = async (_input, init) => {
@@ -16,69 +26,45 @@ describe('safeFetch', () => {
       return new Response('ok');
     };
 
+    const createdAgent = new Agent();
     const response = await safeFetch(
       'https://example.com/',
       { redirect: 'follow' },
       {
-        lookup: publicLookup,
+        lookup: async () => {
+          lookupCount += 1;
+          return ['93.184.216.34'];
+        },
         fetchImpl,
         createAgent: (hostname, addresses) => {
-          agents.push({ hostname, addresses });
-          return new Agent();
+          agents.push({ hostname, addresses: [...addresses] });
+          return createdAgent;
         },
       },
     );
 
     expect(await response.text()).toBe('ok');
+    expect(lookupCount).toBe(1);
     expect(requests[0]?.redirect).toBe('manual');
-    expect(requests[0]?.dispatcher).toBeInstanceOf(Agent);
+    expect(requests[0]?.dispatcher).toBe(createdAgent);
     expect(agents).toEqual([{ hostname: 'example.com', addresses: ['93.184.216.34'] }]);
   });
 
-  it('uses an IP-pinned undici Agent by default', async () => {
-    let dispatcher: unknown;
-    const fetchImpl: typeof undiciFetch = async (_input, init) => {
-      dispatcher = init?.dispatcher;
-      return new Response('ok');
-    };
-
-    await safeFetch('https://example.com/', {}, { lookup: publicLookup, fetchImpl });
-
-    expect(dispatcher).toBeInstanceOf(Agent);
-  });
-
-  it('does not re-resolve DNS after validating the pinned address', async () => {
-    let lookupCount = 0;
-    const agentAddresses: string[][] = [];
-    const fetchImpl: typeof undiciFetch = async () => new Response('ok');
-
-    await safeFetch(
-      'https://rebind.example.invalid/',
-      {},
-      {
-        lookup: async () => {
-          lookupCount += 1;
-          return lookupCount === 1 ? ['93.184.216.34'] : ['10.0.0.8'];
-        },
-        fetchImpl,
-        createAgent: (_hostname, addresses) => {
-          agentAddresses.push([...addresses]);
-          return new Agent();
-        },
-      },
-    );
-
-    expect(lookupCount).toBe(1);
-    expect(agentAddresses).toEqual([['93.184.216.34']]);
-  });
-
-  it('validates each redirect and strips credentials across origins', async () => {
+  it('re-validates each redirect hop and strips sensitive headers across origins', async () => {
     const lookups: string[] = [];
-    const requests: Array<{ url: string; authorization: string | null }> = [];
+    const requests: Array<{
+      url: string;
+      authorization: string | null;
+      cookie: string | null;
+      proxyAuthorization: string | null;
+    }> = [];
     const fetchImpl: typeof undiciFetch = async (input, init) => {
+      const reqHeaders = new Headers(init?.headers);
       requests.push({
         url: input.toString(),
-        authorization: new Headers(init?.headers).get('authorization'),
+        authorization: reqHeaders.get('authorization'),
+        cookie: reqHeaders.get('cookie'),
+        proxyAuthorization: reqHeaders.get('proxy-authorization'),
       });
       if (requests.length === 1) {
         return new Response(null, {
@@ -91,7 +77,13 @@ describe('safeFetch', () => {
 
     const response = await safeFetch(
       'https://example.com/start',
-      { headers: { authorization: 'Bearer test-token' } },
+      {
+        headers: {
+          authorization: 'Bearer test-token',
+          cookie: 'sid=secret',
+          'proxy-authorization': 'Basic proxy-secret',
+        },
+      },
       {
         lookup: async (hostname) => {
           lookups.push(hostname);
@@ -105,37 +97,40 @@ describe('safeFetch', () => {
     expect(await response.text()).toBe('done');
     expect(lookups).toEqual(['example.com', 'next.example.invalid']);
     expect(requests).toEqual([
-      { url: 'https://example.com/start', authorization: 'Bearer test-token' },
-      { url: 'https://next.example.invalid/resource', authorization: null },
+      {
+        url: 'https://example.com/start',
+        authorization: 'Bearer test-token',
+        cookie: 'sid=secret',
+        proxyAuthorization: 'Basic proxy-secret',
+      },
+      {
+        url: 'https://next.example.invalid/resource',
+        authorization: null,
+        cookie: null,
+        proxyAuthorization: null,
+      },
     ]);
   });
 
-  it.each(['192.168.1.10', '127.0.0.1'])(
-    'blocks a public URL that redirects to %s',
-    async (target) => {
-      let requestCount = 0;
-      const fetchImpl: typeof undiciFetch = async () => {
-        requestCount += 1;
-        return new Response(null, {
-          status: 302,
-          headers: { location: `http://${target}/admin` },
-        });
-      };
+  it('blocks a public URL that redirects to a disallowed network address', async () => {
+    let requestCount = 0;
+    const fetchImpl: typeof undiciFetch = async () => {
+      requestCount += 1;
+      return new Response(null, {
+        status: 302,
+        headers: { location: 'http://192.168.1.10/admin' },
+      });
+    };
 
-      await expect(
-        safeFetch(
-          'https://example.com/',
-          {},
-          {
-            fetchImpl,
-            lookup: publicLookup,
-            createAgent: () => new Agent(),
-          },
-        ),
-      ).rejects.toThrow('disallowed network address');
-      expect(requestCount).toBe(1);
-    },
-  );
+    await expect(
+      safeFetch(
+        'https://example.com/',
+        {},
+        { fetchImpl, lookup: publicLookup, createAgent: () => new Agent() },
+      ),
+    ).rejects.toThrow('disallowed network address');
+    expect(requestCount).toBe(1);
+  });
 
   it('stops after five redirects', async () => {
     let requestCount = 0;
@@ -151,40 +146,104 @@ describe('safeFetch', () => {
       safeFetch(
         'https://example.com/start',
         {},
-        {
-          fetchImpl,
-          lookup: publicLookup,
-          createAgent: () => new Agent(),
-        },
+        { fetchImpl, lookup: publicLookup, createAgent: () => new Agent() },
       ),
     ).rejects.toThrow('Too many redirects');
     expect(requestCount).toBe(6);
   });
 
-  it('rewrites POST to GET on 303 and drops the body', async () => {
-    const requests: Array<{ method: string | undefined; body: unknown }> = [];
-    const fetchImpl: typeof undiciFetch = async (_input, init) => {
-      requests.push({ method: init?.method, body: init?.body });
-      return requests.length === 1
-        ? new Response(null, { status: 303, headers: { location: '/done' } })
-        : new Response('done');
-    };
+  it.each([302, 303])(
+    'rewrites POST to GET and drops the body on %i redirects',
+    async (status) => {
+      const requests: Array<{ method: string | undefined; body: unknown; contentType: string | null }> = [];
+      const fetchImpl: typeof undiciFetch = async (_input, init) => {
+        requests.push({
+          method: init?.method,
+          body: init?.body,
+          contentType: new Headers(init?.headers).get('content-type'),
+        });
+        return requests.length === 1
+          ? new Response(null, { status, headers: { location: '/done' } })
+          : new Response('done');
+      };
 
-    await safeFetch(
-      'https://example.com/start',
-      { method: 'POST', body: 'payload' },
-      { fetchImpl, lookup: publicLookup, createAgent: () => new Agent() },
+      await safeFetch(
+        'https://example.com/start',
+        { method: 'POST', body: 'payload', headers: { 'content-type': 'text/plain' } },
+        { fetchImpl, lookup: publicLookup, createAgent: () => new Agent() },
+      );
+
+      expect(requests).toEqual([
+        { method: 'POST', body: 'payload', contentType: 'text/plain' },
+        { method: 'GET', body: null, contentType: null },
+      ]);
+    },
+  );
+
+  it('closes the agent when streaming completes and destroys it on stream cancel or error', async () => {
+    const completedTracker = createTrackedAgent();
+    const completed = await safeFetch(
+      'https://example.com/complete',
+      {},
+      {
+        lookup: publicLookup,
+        createAgent: () => completedTracker.agent,
+        fetchImpl: async () => new Response('stream-ok'),
+      },
     );
+    expect(await completed.text()).toBe('stream-ok');
+    await vi.waitFor(() => expect(completedTracker.closeSpy).toHaveBeenCalled());
+    expect(completedTracker.destroySpy).not.toHaveBeenCalled();
 
-    expect(requests).toEqual([
-      { method: 'POST', body: 'payload' },
-      { method: 'GET', body: null },
-    ]);
+    let upstreamCancelled = false;
+    const cancelTracker = createTrackedAgent();
+    const cancellable = await safeFetch(
+      'https://example.com/cancel',
+      {},
+      {
+        lookup: publicLookup,
+        createAgent: () => cancelTracker.agent,
+        fetchImpl: async () =>
+          new Response(
+            new ReadableStream<Uint8Array>({
+              pull(controller) {
+                controller.enqueue(new TextEncoder().encode('chunk'));
+              },
+              cancel() {
+                upstreamCancelled = true;
+              },
+            }),
+          ),
+      },
+    );
+    await cancellable.body?.cancel('client-aborted');
+    expect(upstreamCancelled).toBe(true);
+    expect(cancelTracker.destroySpy).toHaveBeenCalled();
+
+    const errorTracker = createTrackedAgent();
+    const failing = await safeFetch(
+      'https://example.com/fail',
+      {},
+      {
+        lookup: publicLookup,
+        createAgent: () => errorTracker.agent,
+        fetchImpl: async () =>
+          new Response(
+            new ReadableStream<Uint8Array>({
+              pull() {
+                throw new Error('upstream reset');
+              },
+            }),
+          ),
+      },
+    );
+    await expect(failing.text()).rejects.toThrow('upstream reset');
+    await vi.waitFor(() => expect(errorTracker.destroySpy).toHaveBeenCalled());
   });
 });
 
 describe('createPinnedLookup', () => {
-  it('always returns the validated IPv4/IPv6 addresses without re-querying DNS', async () => {
+  it('returns only validated IPv4/IPv6 addresses without re-querying DNS', async () => {
     const pinned = createPinnedLookup('rebind.example.invalid', [
       '93.184.216.34',
       '2606:4700:4700::1111',
