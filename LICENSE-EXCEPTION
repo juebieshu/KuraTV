@@ -1,0 +1,13 @@
+Additional Permission under GNU AGPL version 3 section 7
+
+If you modify this Program, or any covered work, by linking or combining
+it with GSAP (GreenSock Animation Platform) or @gsap/react (or a modified
+version of those libraries), containing parts covered by the terms of the
+Webflow / GreenSock Standard "No Charge" License, the licensors of this
+Program grant you additional permission to convey the resulting work and
+to make it available over a network.
+
+Note: This additional permission applies solely to this Program's GNU
+AGPLv3 obligations with respect to GSAP and @gsap/react. Your use of GSAP
+and @gsap/react remains subject to Webflow's Standard "No Charge" License
+(https://gsap.com/standard-license).
