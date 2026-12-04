@@ -41,6 +41,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+messages/*.d.json.ts
 
 # database
 /data/
@@ -58,11 +59,5 @@ next-env.d.ts
 /blob-report/
 /playwright/.cache/
 
-# agent
-.agents/
-.claude/
-AGENTS.md
-skills-lock.json
-CHECKLIST.md
-AGENTS.md
-ARCHITECTURE.md
+# macOS
+.DS_Store
